@@ -10,9 +10,9 @@ It preserves encoding, line endings, trailing spaces, and final newlines. The ap
 - Files expire **30 minutes after upload**; downloading does not extend their lifetime.
 - The default maximum file size is **100 MiB**. The total storage budget is **1 GiB**, including uploads in progress and an allowance for metadata and filesystem blocks.
 - Same-name uploads create separate files rather than overwriting each other.
-- Deletion requires the owner's Bearer token.
+- Listing and deletion require the owner's Bearer token.
 
-Webnote is for temporary handoffs. There is no account system, file-list API, web editor, or file browser. Keep files you need later in durable storage.
+Webnote is for temporary handoffs. There is no account system, web editor, or file browser. Keep files you need later in durable storage.
 
 ## Run it locally
 
@@ -25,7 +25,7 @@ Install Linux Docker Engine and the Docker Compose plugin, open this source dire
 curl --fail http://127.0.0.1:8765/healthz
 ```
 
-The health response is `{"status": "ok"}`. The launcher creates a private `.env` with a random deletion token. Uploaded files live in the Docker volume `webnote_data`, independently of this source directory.
+The health response is `{"status": "ok"}`. The launcher creates a private `.env` with a random owner token. Uploaded files live in the Docker volume `webnote_data`, independently of this source directory.
 
 If your account cannot access the Docker daemon, run Docker-backed launcher commands with `sudo`, for example `sudo ./webnote.sh build` and `sudo ./webnote.sh up`. The `init` command itself does not need Docker privileges. The installation requires Compose v2 (`docker compose`); the older `docker-compose` command is not a substitute.
 
@@ -56,6 +56,17 @@ sha256sum downloaded.md
 ```
 
 Compare the hash with the upload response. If both files are on one machine, use `cmp report.md downloaded.md` to compare them directly. Expired files return HTTP 404; physical cleanup runs every 60 seconds.
+
+## List files
+
+Set `WEBNOTE_TOKEN` privately in your shell:
+
+```sh
+curl --fail-with-body http://127.0.0.1:8765/api/files \
+  -H "Authorization: Bearer $WEBNOTE_TOKEN"
+```
+
+The response contains a `files` array with metadata and download URLs for completed, unexpired files, newest first. Listing does not extend their lifetime.
 
 ## Delete
 

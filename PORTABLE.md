@@ -19,11 +19,11 @@ curl --fail http://127.0.0.1:8765/healthz
 
 `load` chooses the native image archive from the host CPU architecture. An image loaded from the bundle needs no registry access. To build from source instead, use `./webnote.sh build` before `up`.
 
-Configure your existing HTTPS reverse proxy to forward to `127.0.0.1:8765`; point the domain to the new host and issue its certificate. `WEBNOTE_PUBLIC_URL` controls generated download URLs; it does not create DNS records or provide TLS. Uploads and downloads are public; deletion requires the token stored in `.env`. API documentation is served at `/docs` and `/WEBNOTE_USAGE.txt`.
+Configure your existing HTTPS reverse proxy to forward to `127.0.0.1:8765`; point the domain to the new host and issue its certificate. `WEBNOTE_PUBLIC_URL` controls generated download URLs; it does not create DNS records or provide TLS. Uploads and downloads are public; listing and deletion require the token stored in `.env`. API documentation is served at `/docs` and `/WEBNOTE_USAGE.txt`.
 
 ## Configuration and persistent storage
 
-- `.env`: private runtime configuration and deletion token; generated with mode `0600`. Set `WEBNOTE_BIND_PORT` to change the loopback host port, `WEBNOTE_PROJECT` for a separate instance, and `WEBNOTE_PUBLIC_URL` for its public origin. Re-run `up` after changes so Compose recreates the container.
+- `.env`: private runtime configuration and owner token; generated with mode `0600`. Set `WEBNOTE_BIND_PORT` to change the loopback host port, `WEBNOTE_PROJECT` for a separate instance, and `WEBNOTE_PUBLIC_URL` for its public origin. Re-run `up` after changes so Compose recreates the container.
 - Compose: `compose.portable.yaml`; no `/etc/webnote` or `/var/lib/webnote` dependency. `webnote.sh` always selects this file. The portable Compose file is the supported deployment layout.
 - Retention: files expire 30 minutes after upload, without extension on download. Cleanup runs every 60 seconds; expired downloads and metadata return 404. The 1 GiB total storage budget includes uploads in progress and per-file overhead; uploads over budget return 507.
 - Data: Docker named volume `<project>_data` (default `webnote_data`) mounted at `/data`. Image initialization gives UID/GID `10001:10001` ownership; no host service account is required.
@@ -47,7 +47,7 @@ On the destination, extract the same release, securely copy `.env` (keep mode `0
 ./webnote.sh up
 ```
 
-Restore requires an empty data volume and leaves the service stopped until `up`. Use trusted backups only; inspect errors before starting after a failed restore. Existing file IDs and metadata, including expiration deadlines, remain unchanged. Backup/restore does not reset the 30-minute lifetime; files can expire during migration. For pre-TTL metadata, expiry is derived from its preserved modification time. Changing the domain does not rewrite URLs embedded in older metadata. Copy the private configuration to retain the deletion token.
+Restore requires an empty data volume and leaves the service stopped until `up`. Use trusted backups only; inspect errors before starting after a failed restore. Existing file IDs and metadata, including expiration deadlines, remain unchanged. Backup/restore does not reset the 30-minute lifetime; files can expire during migration. For pre-TTL metadata, expiry is derived from its preserved modification time. Changing the domain does not rewrite URLs embedded in older metadata. Copy the private configuration to retain the owner token.
 
 When importing an existing host-directory deployment, stop its writer during the final snapshot. Create a compatible archive from its storage root with `tar -C /path/to/existing/storage -czf /secure/path/webnote-data.tar.gz .`, then restore it as above. Preserve the existing token through a separate private configuration transfer unless token rotation is intended.
 

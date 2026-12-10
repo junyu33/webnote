@@ -5,7 +5,7 @@ Online guide: https://webnote.example.com/docs
 Plain text: https://webnote.example.com/WEBNOTE_USAGE.txt
 
 Uploads, downloads, HEAD requests and metadata queries are public.
-Only deletion requires the owner's Bearer token.
+Listing files and deletion require the owner's Bearer token.
 Maximum file size: 100 MiB (104857600 bytes).
 Total storage is limited to 1 GiB, including uploads in progress.
 Files expire 30 minutes after upload. Downloading a file does not extend its expiration.
@@ -55,9 +55,18 @@ METADATA AND HEADERS
 
 Both are public. Content-Length is the file size; ETag is the SHA-256.
 
+LIST FILES (OWNER TOKEN REQUIRED)
+
+  curl --fail-with-body https://webnote.example.com/api/files \
+    -H "Authorization: Bearer $WEBNOTE_TOKEN"
+
+Returns HTTP 200 with {"files": [...]}, containing metadata and download URLs
+for completed, unexpired files, newest first. An empty list is valid. Listing
+does not extend expiration. Keep the token private.
+
 DELETE (OWNER TOKEN REQUIRED)
 
-Set WEBNOTE_TOKEN to the owner's deletion token in your shell, then run:
+Set WEBNOTE_TOKEN to the owner's Bearer token in your shell, then run:
 
   curl --fail-with-body -X DELETE \
     https://webnote.example.com/api/files/by-name \
@@ -75,6 +84,7 @@ ENDPOINTS
   GET     /docs                   This guide (public)
   GET     /WEBNOTE_USAGE.txt       This guide as plain text (public)
   GET     /healthz                Health check (public)
+  GET     /api/files              List current files (token required)
   POST    /api/files              Upload raw bytes (public)
   GET     /api/files/FILE_ID       Download raw bytes (public)
   HEAD    /api/files/FILE_ID       File headers (public)
@@ -84,11 +94,11 @@ ENDPOINTS
 ERRORS
 
   400  Invalid filename, encoding, or file ID.
-  401  Missing or incorrect deletion token.
+  401  Missing or incorrect Bearer token.
   404  Unknown endpoint, filename, or file ID.
   409  Ambiguous filename or unexpected storage entry; nothing deleted.
   411  Missing or invalid Content-Length for upload.
   413  File exceeds 100 MiB.
   507  Not enough space within the 1 GiB storage limit.
 
-There is no file-list API or web editor.
+There is no web editor.

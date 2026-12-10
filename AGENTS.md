@@ -4,7 +4,7 @@ Read `README.md` for the user-facing contract and `PORTABLE.md` for backup, migr
 
 ## Service contract
 
-- Upload, download, HEAD, and metadata queries are public. Only deletion requires the owner's token.
+- Upload, download, HEAD, and metadata queries are public. Listing and deletion require the owner's token.
 - Preserve raw bytes, including encoding, line endings, and trailing whitespace.
 - Files expire 30 minutes after upload; reads do not extend expiry. Cleanup runs every 60 seconds. Expired downloads, HEAD, and metadata return 404.
 - The default per-file limit is 100 MiB. Total storage accounting is capped at 1 GiB, including in-progress uploads and per-file overhead; rejected uploads return 507.
@@ -27,7 +27,7 @@ The documented deployment uses Linux Docker Engine and Compose. Native release a
 
 If Docker reports a socket permission error, check `sudo -n docker version` and use `sudo` for Docker-backed launcher commands when available. `init` does not require Docker access. Do not loosen socket permissions or change account groups just for installation. Verify `docker compose version` under the same privilege level: an installed legacy `docker-compose` v1 does not provide the required Compose v2 plugin.
 
-Before changing an existing instance, identify its actual Compose directory, project, image, configuration, and data volume. Do not print `.env`, use `set -x`, or dump container environment variables. Preserve the deletion token unless rotation was requested. Preparing source alone does not authorize changing a running service.
+Before changing an existing instance, identify its actual Compose directory, project, image, configuration, and data volume. Do not print `.env`, use `set -x`, or dump container environment variables. Preserve the owner token unless rotation was requested. Preparing source alone does not authorize changing a running service.
 
 ## 2. Select source or a verified release
 
@@ -45,7 +45,7 @@ For a new local trial:
 ./webnote.sh init http://127.0.0.1:8765
 ```
 
-For a public deployment, use the user's HTTPS origin instead. The launcher accepts an HTTP(S) origin without a path or credentials, creates `.env` with mode `0600`, and generates a random 64-character hex deletion token. It refuses to overwrite `.env`. `.env.example` is a field reference, not a usable token source.
+For a public deployment, use the user's HTTPS origin instead. The launcher accepts an HTTP(S) origin without a path or credentials, creates `.env` with mode `0600`, and generates a random 64-character hex owner token. It refuses to overwrite `.env`. `.env.example` is a field reference, not a usable token source.
 
 | Field | Purpose |
 |---|---|
@@ -54,7 +54,7 @@ For a public deployment, use the user's HTTPS origin instead. The launcher accep
 | `WEBNOTE_PROJECT` | Compose project name; default webnote |
 | `WEBNOTE_IMAGE` | Image tag to build or run |
 | `WEBNOTE_MAX_BYTES` | Per-file byte limit; default 104857600 |
-| `WEBNOTE_TOKEN` | Private deletion credential; never include its value in output or Git |
+| `WEBNOTE_TOKEN` | Private listing and deletion credential; never include its value in output or Git |
 
 Retain existing configuration and edit only required fields. For a separate trial, use a separate directory, unique project, and free loopback port. Resolve same-name project collisions instead of bypassing the launcher's Compose-file ownership guard.
 
@@ -88,7 +88,7 @@ curl --fail http://127.0.0.1:8765/docs
 
 Health must return HTTP 200 with `{"status": "ok"}`. The static API guide contains an example domain; `WEBNOTE_PUBLIC_URL` changes generated URLs but does not rewrite the guide.
 
-Upload a uniquely named synthetic fixture containing binary bytes, CRLF, trailing spaces, and a final newline. Verify the returned ID, size, SHA-256, origin, and expiration. Check public GET bytes, HEAD Content-Length and SHA-256 ETag, and metadata. Missing or invalid deletion authorization must return 401. Delete only this fixture using the retained token and exact filename plus ID, then confirm 404. Read credentials privately without printing them or putting their values into test artifacts.
+Upload a uniquely named synthetic fixture containing binary bytes, CRLF, trailing spaces, and a final newline. Verify the returned ID, size, SHA-256, origin, and expiration. Check public GET bytes, HEAD Content-Length and SHA-256 ETag, and metadata. Missing or invalid listing and deletion authorization must return 401. Verify the fixture appears in an authenticated list. Delete only this fixture using the retained token and exact filename plus ID, then confirm 404. Read credentials privately without printing them or putting their values into test artifacts.
 
 When host Python is available, also run the isolated regression suite:
 

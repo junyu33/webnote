@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Public, byte-preserving file transfer API with authenticated deletion."""
+"""Public, byte-preserving file transfer API with authenticated listing and deletion."""
 from datetime import datetime, timedelta, timezone
 import hashlib
 import hmac
@@ -204,7 +204,40 @@ class Handler(BaseHTTPRequestHandler):
                         self.server.release(file_id)
 
     def do_GET(self):
+        if urlsplit(self.path).path == "/api/files":
+            self.list_files()
+            return
         self.download(False)
+
+    def list_files(self):
+        if not self.authorized():
+            return
+        files = []
+        with self.server.mutation_lock:
+            now = utc_now()
+            for file_id, deadline in self.server.deadlines.items():
+                if deadline <= now.timestamp():
+                    continue
+                folder = self.server.storage / file_id
+                try:
+                    if not FILE_ID.fullmatch(file_id) or folder.is_symlink():
+                        continue
+                    with storage_file(folder, "metadata.json") as source:
+                        if os.fstat(source.fileno()).st_size > 65536:
+                            continue
+                        metadata = json.load(source)
+                        expiry = self.server.expiry(metadata, source)
+                    if metadata["id"] != file_id or expiry <= now:
+                        continue
+                    with storage_file(folder, "content") as content:
+                        if os.fstat(content.fileno()).st_size != metadata["bytes"]:
+                            continue
+                    fields = ("id", "filename", "bytes", "sha256", "download_url", "expires_at")
+                    files.append((expiry, {key: metadata[key] for key in fields}))
+                except (OSError, ValueError, KeyError, TypeError):
+                    continue
+        files.sort(key=lambda item: item[0], reverse=True)
+        self.reply(200, {"files": [metadata for _, metadata in files]})
 
     def do_HEAD(self):
         self.download(True)

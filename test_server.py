@@ -85,6 +85,31 @@ class TransferTest(unittest.TestCase):
         self.assertEqual(status, 201)
         return json.loads(raw)
 
+    def test_authenticated_listing(self):
+        path = "/api/files"
+        self.assertEqual(self.request("GET", path)[0], 401)
+        self.assertEqual(self.request("GET", path, headers={"Authorization": "Bearer wrong"})[0], 401)
+        status, headers, raw = self.request("GET", path, auth=True)
+        self.assertEqual(status, 200)
+        self.assertEqual(headers["Cache-Control"], "no-store")
+        self.assertEqual(json.loads(raw), {"files": []})
+        first = self.upload("same.bin")
+        time.sleep(0.01)
+        second = self.upload("same.bin", b"other")
+        self.assertEqual(json.loads(self.request("GET", path, auth=True)[2]), {"files": [second, first]})
+        self.stop()
+        self.start()
+        self.assertEqual(json.loads(self.request("GET", path, auth=True)[2]), {"files": [second, first]})
+        self.assertEqual(self.delete("same.bin", second["id"])[0], 200)
+        self.assertEqual(json.loads(self.request("GET", path, auth=True)[2]), {"files": [first]})
+
+    def test_listing_excludes_invalid_storage_entries(self):
+        metadata = self.upload("corrupt.bin")
+        folder = Path(self.directory.name) / metadata["id"]
+        (folder / "content").unlink()
+        (folder / "content").symlink_to(folder / "metadata.json")
+        self.assertEqual(json.loads(self.request("GET", "/api/files", auth=True)[2]), {"files": []})
+
     def delete(self, filename=None, file_id=None, auth=True):
         headers = {} if filename is None else {"X-Filename": filename}
         if file_id is not None:
@@ -155,11 +180,13 @@ class TransferTest(unittest.TestCase):
         folder = Path(self.directory.name) / metadata["id"]
         self.assertEqual(self.request("GET", path)[0], 200)
         self.assertEqual(json.loads(self.request("GET", path + "/meta")[2])["expires_at"], metadata["expires_at"])
+        self.assertEqual(json.loads(self.request("GET", "/api/files", auth=True)[2]), {"files": [metadata]})
         time.sleep(0.35)
         for method in ("GET", "HEAD"):
             for suffix in ("", "/meta"):
                 self.assertEqual(self.request(method, path + suffix)[0], 404)
         self.assertTrue(folder.exists())
+        self.assertEqual(json.loads(self.request("GET", "/api/files", auth=True)[2]), {"files": []})
         self.assertEqual(self.delete("temporary.bin")[0], 404)
         self.server.next_cleanup = 0
         limit = time.monotonic() + 2

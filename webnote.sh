@@ -25,7 +25,7 @@ if [ "$action" = init ]; then
     printf 'WEBNOTE_IMAGE=%s\nWEBNOTE_PUBLIC_URL=%s\nWEBNOTE_TOKEN=%s\nWEBNOTE_BIND_PORT=8765\nWEBNOTE_PROJECT=webnote\n' "$image" "${1%/}" "$token" > "$tmp"
     mv "$tmp" .env
     trap - EXIT HUP INT TERM
-    echo 'Created .env with a new deletion token. Keep this file private.'
+    echo 'Created .env with a new owner token. Keep this file private.'
     exit 0
 fi
 [ -f .env ] || { echo 'Run ./webnote.sh init URL first.' >&2; exit 1; }
